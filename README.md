@@ -8,7 +8,7 @@ A responsive, modern Top 100 Albums discovery application built for **XYZ Music*
 
 ## Live Demo
 
-* **Production URL:** *Deploy on Vercel from `main` (see [Deployment](#deployment) below)*
+* **Production URL:** https://xyz-music-charts.vercel.app/
 * **Repository:** https://github.com/Classy-x/xyz-music-charts
 
 ---

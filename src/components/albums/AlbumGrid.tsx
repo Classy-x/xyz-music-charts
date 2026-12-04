@@ -18,13 +18,24 @@ const Grid = styled.section`
 
 interface AlbumGridProps {
   albums: Album[];
+  favoriteIds: Set<string>;
+  onToggleFavorite: (albumId: string) => void;
 }
 
-export default function AlbumGrid({ albums }: AlbumGridProps) {
+export default function AlbumGrid({
+  albums,
+  favoriteIds,
+  onToggleFavorite,
+}: AlbumGridProps) {
   return (
     <Grid aria-label="Top 100 Albums">
       {albums.map((album) => (
-        <AlbumCard key={album.id} album={album} />
+        <AlbumCard
+          key={album.id}
+          album={album}
+          isFavorite={favoriteIds.has(album.id)}
+          onToggleFavorite={onToggleFavorite}
+        />
       ))}
     </Grid>
   );

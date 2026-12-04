@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import styled from 'styled-components';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Heart } from 'lucide-react';
 import type { Album } from '@/types/album';
 
 const Card = styled.article`
@@ -62,6 +62,33 @@ const RankBadge = styled.span<{ $rank: number }>`
     return theme.colors.badgeBackground;
   }};
   border: 1px solid rgba(255, 255, 255, 0.16);
+`;
+
+const FavoriteButton = styled.button<{ $active: boolean }>`
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: ${({ theme }) => theme.radii.full};
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: ${({ $active, theme }) =>
+    $active ? theme.colors.accent : theme.colors.badgeBackground};
+  color: #ffffff;
+  border: 1px solid
+    ${({ $active }) =>
+      $active ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.16)'};
+  transition: transform 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    transform: scale(1.08);
+    background: ${({ $active, theme }) =>
+      $active ? theme.colors.accentHover : theme.colors.accent};
+  }
 `;
 
 const CardBody = styled.div`
@@ -150,9 +177,15 @@ const ExternalAnchor = styled.a`
 
 interface AlbumCardProps {
   album: Album;
+  isFavorite?: boolean;
+  onToggleFavorite?: (albumId: string) => void;
 }
 
-export default function AlbumCard({ album }: AlbumCardProps) {
+export default function AlbumCard({
+  album,
+  isFavorite = false,
+  onToggleFavorite,
+}: AlbumCardProps) {
   const [imgSrc, setImgSrc] = useState(album.coverUrlLarge || album.coverUrl);
 
   return (
@@ -161,6 +194,25 @@ export default function AlbumCard({ album }: AlbumCardProps) {
         <RankBadge $rank={album.rank} aria-label={`Chart rank ${album.rank}`}>
           #{album.rank}
         </RankBadge>
+        {onToggleFavorite && (
+          <FavoriteButton
+            type="button"
+            $active={isFavorite}
+            aria-pressed={isFavorite}
+            aria-label={
+              isFavorite
+                ? `Remove ${album.title} from favorites`
+                : `Add ${album.title} to favorites`
+            }
+            title={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleFavorite(album.id);
+            }}
+          >
+            <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
+          </FavoriteButton>
+        )}
         <StyledCoverImage
           src={imgSrc}
           alt={`${album.title} by ${album.artist}`}

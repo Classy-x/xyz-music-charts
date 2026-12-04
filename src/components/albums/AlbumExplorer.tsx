@@ -1,13 +1,41 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import styled from 'styled-components';
 import AppHeader from '@/components/layout/AppHeader';
 import AlbumGrid from '@/components/albums/AlbumGrid';
 import SkeletonGrid from '@/components/albums/SkeletonGrid';
 import ErrorState from '@/components/common/ErrorState';
-import { loadTopAlbums, selectFilteredAlbums } from '@/store/albumsSlice';
+import EmptyState from '@/components/common/EmptyState';
+import FilterToolbar from '@/components/filters/FilterToolbar';
+import ViewTabs from '@/components/filters/ViewTabs';
+import {
+  hydrateFilters,
+  loadTopAlbums,
+  resetFilters,
+  selectAvailableGenres,
+  selectFilteredAlbums,
+  setSearchQuery,
+  setSelectedGenre,
+  setSortBy,
+  setViewMode,
+} from '@/store/albumsSlice';
+import {
+  clearFavorites,
+  selectFavoriteIdSet,
+  toggleFavorite,
+} from '@/store/favoritesSlice';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import type { AlbumSortOption, ViewMode } from '@/types/album';
+
+const VALID_SORTS = new Set<AlbumSortOption>([
+  'rank',
+  'title-asc',
+  'price-asc',
+  'price-desc',
+  'newest',
+]);
 
 const PageWrapper = styled.div`
   min-height: 100vh;
@@ -28,7 +56,7 @@ const MainContent = styled.main`
 `;
 
 const HeroSection = styled.section`
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -72,9 +100,17 @@ const CountBadge = styled.span`
 
 export default function AlbumExplorer() {
   const dispatch = useAppDispatch();
-  const status = useAppSelector((state) => state.albums.status);
-  const error = useAppSelector((state) => state.albums.error);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlHydratedRef = useRef(false);
+  const [filterResetKey, setFilterResetKey] = useState(0);
+
+  const { status, error, searchQuery, selectedGenre, sortBy, viewMode } =
+    useAppSelector((state) => state.albums);
   const albums = useAppSelector(selectFilteredAlbums);
+  const genres = useAppSelector(selectAvailableGenres);
+  const favoriteIds = useAppSelector(selectFavoriteIdSet);
 
   useEffect(() => {
     if (status === 'idle') {
@@ -82,8 +118,51 @@ export default function AlbumExplorer() {
     }
   }, [dispatch, status]);
 
+  useEffect(() => {
+    if (urlHydratedRef.current) return;
+    urlHydratedRef.current = true;
+
+    const q = searchParams.get('q') ?? '';
+    const genre = searchParams.get('genre') ?? 'All';
+    const rawSort = searchParams.get('sort') as AlbumSortOption | null;
+    const rawView = searchParams.get('view') as ViewMode | null;
+
+    dispatch(
+      hydrateFilters({
+        searchQuery: q,
+        selectedGenre: genre,
+        sortBy: rawSort && VALID_SORTS.has(rawSort) ? rawSort : 'rank',
+        viewMode: rawView === 'favorites' ? 'favorites' : 'all',
+      })
+    );
+  }, [dispatch, searchParams]);
+
+  useEffect(() => {
+    if (!urlHydratedRef.current) return;
+
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedGenre !== 'All') params.set('genre', selectedGenre);
+    if (sortBy !== 'rank') params.set('sort', sortBy);
+    if (viewMode === 'favorites') params.set('view', 'favorites');
+
+    const queryString = params.toString();
+    const targetUrl = queryString ? `${pathname}?${queryString}` : pathname;
+    router.replace(targetUrl, { scroll: false });
+  }, [pathname, router, searchQuery, selectedGenre, sortBy, viewMode]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    selectedGenre !== 'All' ||
+    sortBy !== 'rank';
+
   const handleRetry = () => {
     void dispatch(loadTopAlbums());
+  };
+
+  const handleReset = () => {
+    dispatch(resetFilters());
+    setFilterResetKey((prev) => prev + 1);
   };
 
   return (
@@ -99,9 +178,34 @@ export default function AlbumExplorer() {
             </HeroDescription>
           </div>
           {status === 'succeeded' && (
-            <CountBadge>Showing {albums.length} albums</CountBadge>
+            <CountBadge>
+              Showing {albums.length}{' '}
+              {albums.length === 1 ? 'album' : 'albums'}
+            </CountBadge>
           )}
         </HeroSection>
+
+        {status === 'succeeded' && (
+          <FilterToolbar
+            key={filterResetKey}
+            searchQuery={searchQuery}
+            selectedGenre={selectedGenre}
+            sortBy={sortBy}
+            genres={genres}
+            hasActiveFilters={hasActiveFilters}
+            onSearchChange={(q) => dispatch(setSearchQuery(q))}
+            onGenreChange={(g) => dispatch(setSelectedGenre(g))}
+            onSortChange={(s) => dispatch(setSortBy(s))}
+            onResetFilters={handleReset}
+          >
+            <ViewTabs
+              viewMode={viewMode}
+              favoritesCount={favoriteIds.size}
+              onViewModeChange={(mode) => dispatch(setViewMode(mode))}
+              onClearFavorites={() => dispatch(clearFavorites())}
+            />
+          </FilterToolbar>
+        )}
 
         {(status === 'idle' || status === 'loading') && <SkeletonGrid />}
 
@@ -112,7 +216,26 @@ export default function AlbumExplorer() {
           />
         )}
 
-        {status === 'succeeded' && <AlbumGrid albums={albums} />}
+        {status === 'succeeded' && albums.length > 0 && (
+          <AlbumGrid
+            albums={albums}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={(id) => dispatch(toggleFavorite(id))}
+          />
+        )}
+
+        {status === 'succeeded' && albums.length === 0 && (
+          <EmptyState
+            variant={viewMode === 'favorites' ? 'no-favorites' : 'no-matches'}
+            onAction={() => {
+              if (viewMode === 'favorites') {
+                dispatch(setViewMode('all'));
+              } else {
+                handleReset();
+              }
+            }}
+          />
+        )}
       </MainContent>
     </PageWrapper>
   );

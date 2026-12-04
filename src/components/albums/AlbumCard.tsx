@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import styled from 'styled-components';
-import { ExternalLink, Heart } from 'lucide-react';
+import { ExternalLink, Heart, Play } from 'lucide-react';
 import type { Album } from '@/types/album';
 
 const Card = styled.article`
@@ -22,6 +22,41 @@ const Card = styled.article`
     transform: translateY(-4px);
     box-shadow: ${({ theme }) => theme.shadows.cardHover};
     border-color: ${({ theme }) => theme.colors.borderStrong};
+  }
+`;
+
+const CoverButton = styled.button`
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: ${({ theme }) => theme.colors.surfaceElevated};
+  overflow: hidden;
+  display: block;
+  text-align: left;
+`;
+
+const CoverOverlay = styled.span`
+  position: absolute;
+  inset: auto 0.65rem 0.65rem auto;
+  z-index: 2;
+  padding: 0.35rem 0.7rem;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: rgba(10, 12, 16, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+
+  ${Card}:hover &,
+  ${CoverButton}:focus-visible & {
+    opacity: 1;
+    transform: translateY(0);
   }
 `;
 
@@ -179,12 +214,14 @@ interface AlbumCardProps {
   album: Album;
   isFavorite?: boolean;
   onToggleFavorite?: (albumId: string) => void;
+  onSelectAlbum?: (album: Album) => void;
 }
 
 export default function AlbumCard({
   album,
   isFavorite = false,
   onToggleFavorite,
+  onSelectAlbum,
 }: AlbumCardProps) {
   const [imgSrc, setImgSrc] = useState(album.coverUrlLarge || album.coverUrl);
 
@@ -213,18 +250,43 @@ export default function AlbumCard({
             <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
           </FavoriteButton>
         )}
-        <StyledCoverImage
-          src={imgSrc}
-          alt={`${album.title} by ${album.artist}`}
-          fill
-          sizes="(max-width: 540px) 50vw, (max-width: 1024px) 25vw, 240px"
-          unoptimized={imgSrc.startsWith('data:')}
-          onError={() => {
-            if (imgSrc !== album.coverUrl) {
-              setImgSrc(album.coverUrl);
-            }
-          }}
-        />
+        {onSelectAlbum ? (
+          <CoverButton
+            type="button"
+            onClick={() => onSelectAlbum(album)}
+            aria-label={`View tracklist and previews for ${album.title}`}
+          >
+            <StyledCoverImage
+              src={imgSrc}
+              alt={`${album.title} by ${album.artist}`}
+              fill
+              sizes="(max-width: 540px) 50vw, (max-width: 1024px) 25vw, 240px"
+              unoptimized={imgSrc.startsWith('data:')}
+              onError={() => {
+                if (imgSrc !== album.coverUrl) {
+                  setImgSrc(album.coverUrl);
+                }
+              }}
+            />
+            <CoverOverlay aria-hidden="true">
+              <Play size={11} fill="currentColor" />
+              Tracks
+            </CoverOverlay>
+          </CoverButton>
+        ) : (
+          <StyledCoverImage
+            src={imgSrc}
+            alt={`${album.title} by ${album.artist}`}
+            fill
+            sizes="(max-width: 540px) 50vw, (max-width: 1024px) 25vw, 240px"
+            unoptimized={imgSrc.startsWith('data:')}
+            onError={() => {
+              if (imgSrc !== album.coverUrl) {
+                setImgSrc(album.coverUrl);
+              }
+            }}
+          />
+        )}
       </CoverWrapper>
 
       <CardBody>

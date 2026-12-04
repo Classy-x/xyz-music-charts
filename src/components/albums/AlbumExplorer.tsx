@@ -5,11 +5,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import styled from 'styled-components';
 import AppHeader from '@/components/layout/AppHeader';
 import AlbumGrid from '@/components/albums/AlbumGrid';
+import AlbumDetailModal from '@/components/albums/AlbumDetailModal';
 import SkeletonGrid from '@/components/albums/SkeletonGrid';
 import ErrorState from '@/components/common/ErrorState';
 import EmptyState from '@/components/common/EmptyState';
 import FilterToolbar from '@/components/filters/FilterToolbar';
 import ViewTabs from '@/components/filters/ViewTabs';
+import AudioPreviewBar from '@/components/player/AudioPreviewBar';
 import {
   hydrateFilters,
   loadTopAlbums,
@@ -27,7 +29,7 @@ import {
   toggleFavorite,
 } from '@/store/favoritesSlice';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import type { AlbumSortOption, ViewMode } from '@/types/album';
+import type { Album, AlbumSortOption, ViewMode } from '@/types/album';
 
 const VALID_SORTS = new Set<AlbumSortOption>([
   'rank',
@@ -43,15 +45,17 @@ const PageWrapper = styled.div`
   flex-direction: column;
 `;
 
-const MainContent = styled.main`
+const MainContent = styled.main<{ $hasPlayer: boolean }>`
   width: 100%;
   max-width: 1360px;
   margin: 0 auto;
-  padding: 1.75rem 1.25rem 4rem;
+  padding: ${({ $hasPlayer }) =>
+    $hasPlayer ? '1.75rem 1.25rem 6.5rem' : '1.75rem 1.25rem 4rem'};
   flex: 1;
 
   @media (min-width: ${({ theme }) => theme.breakpoints.md}) {
-    padding: 2.25rem 2rem 5rem;
+    padding: ${({ $hasPlayer }) =>
+      $hasPlayer ? '2.25rem 2rem 7rem' : '2.25rem 2rem 5rem'};
   }
 `;
 
@@ -105,12 +109,16 @@ export default function AlbumExplorer() {
   const searchParams = useSearchParams();
   const urlHydratedRef = useRef(false);
   const [filterResetKey, setFilterResetKey] = useState(0);
+  const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
 
   const { status, error, searchQuery, selectedGenre, sortBy, viewMode } =
     useAppSelector((state) => state.albums);
   const albums = useAppSelector(selectFilteredAlbums);
   const genres = useAppSelector(selectAvailableGenres);
   const favoriteIds = useAppSelector(selectFavoriteIdSet);
+  const hasActivePlayer = useAppSelector((state) =>
+    Boolean(state.player.currentTrack)
+  );
 
   useEffect(() => {
     if (status === 'idle') {
@@ -168,7 +176,7 @@ export default function AlbumExplorer() {
   return (
     <PageWrapper>
       <AppHeader />
-      <MainContent>
+      <MainContent $hasPlayer={hasActivePlayer}>
         <HeroSection>
           <div>
             <HeroHeading>Top 100 Albums</HeroHeading>
@@ -221,6 +229,7 @@ export default function AlbumExplorer() {
             albums={albums}
             favoriteIds={favoriteIds}
             onToggleFavorite={(id) => dispatch(toggleFavorite(id))}
+            onSelectAlbum={(album) => setSelectedAlbum(album)}
           />
         )}
 
@@ -237,6 +246,18 @@ export default function AlbumExplorer() {
           />
         )}
       </MainContent>
+
+      {selectedAlbum && (
+        <AlbumDetailModal
+          key={selectedAlbum.id}
+          album={selectedAlbum}
+          isFavorite={favoriteIds.has(selectedAlbum.id)}
+          onToggleFavorite={(id) => dispatch(toggleFavorite(id))}
+          onClose={() => setSelectedAlbum(null)}
+        />
+      )}
+
+      <AudioPreviewBar />
     </PageWrapper>
   );
 }

@@ -20,12 +20,14 @@ interface AlbumGridProps {
   albums: Album[];
   favoriteIds: Set<string>;
   onToggleFavorite: (albumId: string) => void;
+  onSelectAlbum?: (album: Album) => void;
 }
 
 export default function AlbumGrid({
   albums,
   favoriteIds,
   onToggleFavorite,
+  onSelectAlbum,
 }: AlbumGridProps) {
   return (
     <Grid aria-label="Top 100 Albums">
@@ -35,6 +37,7 @@ export default function AlbumGrid({
           album={album}
           isFavorite={favoriteIds.has(album.id)}
           onToggleFavorite={onToggleFavorite}
+          onSelectAlbum={onSelectAlbum}
         />
       ))}
     </Grid>

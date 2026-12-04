@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import StyledComponentsRegistry from '@/lib/registry';
 import ThemeWrapper from '@/components/providers/ThemeWrapper';
+import StoreProvider from '@/components/providers/StoreProvider';
 
 export const metadata: Metadata = {
   title: 'XYZ Music | Top 100 Albums',
@@ -17,7 +18,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <StyledComponentsRegistry>
-          <ThemeWrapper>{children}</ThemeWrapper>
+          <StoreProvider>
+            <ThemeWrapper>{children}</ThemeWrapper>
+          </StoreProvider>
         </StyledComponentsRegistry>
       </body>
     </html>

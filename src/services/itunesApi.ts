@@ -1,5 +1,5 @@
 import { mapItunesFeedToAlbums } from '@/lib/mappers/albumMapper';
-import type { Album } from '@/types/album';
+import type { Album, Track } from '@/types/album';
 import type { RawItunesFeedResponse } from '@/types/itunes';
 
 export const TOP_ALBUMS_FEED_URL =
@@ -27,4 +27,28 @@ export async function fetchTopAlbums(signal?: AbortSignal): Promise<Album[]> {
   }
 
   return albums;
+}
+
+export async function fetchAlbumTracks(
+  albumId: string,
+  signal?: AbortSignal
+): Promise<Track[]> {
+  const response = await fetch(
+    `/api/album/${encodeURIComponent(albumId)}`,
+    {
+      signal,
+      headers: {
+        Accept: 'application/json',
+      },
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to load album tracklist (HTTP ${response.status})`
+    );
+  }
+
+  const data = (await response.json()) as { tracks?: Track[] };
+  return Array.isArray(data.tracks) ? data.tracks : [];
 }

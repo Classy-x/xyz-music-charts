@@ -9,6 +9,7 @@ import SkeletonGrid from '@/components/albums/SkeletonGrid';
 import ErrorState from '@/components/common/ErrorState';
 import EmptyState from '@/components/common/EmptyState';
 import FilterToolbar from '@/components/filters/FilterToolbar';
+import ViewTabs from '@/components/filters/ViewTabs';
 import {
   hydrateFilters,
   loadTopAlbums,
@@ -20,6 +21,11 @@ import {
   setSortBy,
   setViewMode,
 } from '@/store/albumsSlice';
+import {
+  clearFavorites,
+  selectFavoriteIdSet,
+  toggleFavorite,
+} from '@/store/favoritesSlice';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import type { AlbumSortOption, ViewMode } from '@/types/album';
 
@@ -104,6 +110,7 @@ export default function AlbumExplorer() {
     useAppSelector((state) => state.albums);
   const albums = useAppSelector(selectFilteredAlbums);
   const genres = useAppSelector(selectAvailableGenres);
+  const favoriteIds = useAppSelector(selectFavoriteIdSet);
 
   useEffect(() => {
     if (status === 'idle') {
@@ -190,7 +197,14 @@ export default function AlbumExplorer() {
             onGenreChange={(g) => dispatch(setSelectedGenre(g))}
             onSortChange={(s) => dispatch(setSortBy(s))}
             onResetFilters={handleReset}
-          />
+          >
+            <ViewTabs
+              viewMode={viewMode}
+              favoritesCount={favoriteIds.size}
+              onViewModeChange={(mode) => dispatch(setViewMode(mode))}
+              onClearFavorites={() => dispatch(clearFavorites())}
+            />
+          </FilterToolbar>
         )}
 
         {(status === 'idle' || status === 'loading') && <SkeletonGrid />}
@@ -203,7 +217,11 @@ export default function AlbumExplorer() {
         )}
 
         {status === 'succeeded' && albums.length > 0 && (
-          <AlbumGrid albums={albums} />
+          <AlbumGrid
+            albums={albums}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={(id) => dispatch(toggleFavorite(id))}
+          />
         )}
 
         {status === 'succeeded' && albums.length === 0 && (
